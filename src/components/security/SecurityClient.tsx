@@ -1,0 +1,247 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  ShieldCheck,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { StatusBadge } from "@/components/shared/StatusBadge";
+import { PageBreadcrumbBar } from "@/components/shared/PageBreadcrumbBar";
+import { apiClient, extractApiError } from "@/lib/api-client";
+import type { UserRole } from "@/types";
+
+export function SecurityClient({
+  user,
+}: {
+  user: {
+    name: string;
+    email: string;
+    role: UserRole;
+    mustResetPassword?: boolean;
+  };
+}) {
+  const router = useRouter();
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSuccessMsg(null);
+
+    if (newPassword.length < 10) {
+      toast.error("New password must be at least 10 characters long.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("New passwords do not match.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await apiClient.post("/api/security/password", {
+        currentPassword,
+        newPassword,
+        confirmPassword,
+      });
+
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setSuccessMsg("Your password has been updated successfully.");
+      toast.success("Password changed successfully.");
+      router.refresh();
+    } catch (err) {
+      toast.error(extractApiError(err, "Unable to change password.").message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4 max-w-2xl">
+      <PageBreadcrumbBar items={[{ label: "Security" }]} />
+
+      <div className="flex items-center gap-3.5">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#e3f4f2] text-[#0d737f]">
+          <KeyRound className="size-5" />
+        </div>
+        <div>
+          <h1 className="text-[26px] leading-tight font-bold tracking-tight text-[#0f2942]">
+            Security
+          </h1>
+          <p className="text-[13px] text-slate-500 mt-0.5">
+            Update your account password and review your access role
+          </p>
+        </div>
+      </div>
+
+      <Card className="border-slate-200/90 bg-white shadow-2xs">
+        <CardHeader className="border-b border-slate-100 pb-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base text-[#0f2942]">
+                Account Profile
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Signed-in account details
+              </CardDescription>
+            </div>
+            <StatusBadge
+              variant={user.role === "admin" ? "registered" : "draft"}
+              label={user.role === "admin" ? "Admin" : "Sub Admin"}
+            />
+          </div>
+        </CardHeader>
+        <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+          <div className="rounded-md border border-slate-200/70 bg-slate-50/60 px-3.5 py-2.5">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+              Name
+            </p>
+            <p className="font-semibold text-[#0f2942]">{user.name}</p>
+          </div>
+          <div className="rounded-md border border-slate-200/70 bg-slate-50/60 px-3.5 py-2.5">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+              Email
+            </p>
+            <p className="font-medium text-slate-800">{user.email}</p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-slate-200/90 bg-white shadow-2xs">
+        <CardHeader className="border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="size-4 text-[#0e6f85]" />
+            <CardTitle className="text-base text-[#0f2942]">
+              Change Password
+            </CardTitle>
+          </div>
+          <CardDescription className="text-xs">
+            {user.mustResetPassword
+              ? "Your account currently uses an autogenerated password. Set a personal password below."
+              : "Use at least 10 characters for your password."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-5">
+          {successMsg && (
+            <div className="mb-4 flex items-center gap-2 rounded-md border border-teal-200 bg-teal-50 p-3 text-xs text-teal-800">
+              <CheckCircle2 className="size-4 shrink-0 text-teal-700" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="current-password">Current Password</Label>
+              <div className="relative">
+                <Input
+                  id="current-password"
+                  type={showCurrent ? "text" : "password"}
+                  required
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrent((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  aria-label={showCurrent ? "Hide password" : "Show password"}
+                >
+                  {showCurrent ? (
+                    <EyeOff className="size-4" />
+                  ) : (
+                    <Eye className="size-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="new-password">
+                New Password (min 10 characters)
+              </Label>
+              <div className="relative">
+                <Input
+                  id="new-password"
+                  type={showNew ? "text" : "password"}
+                  required
+                  minLength={10}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNew((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  aria-label={showNew ? "Hide password" : "Show password"}
+                >
+                  {showNew ? (
+                    <EyeOff className="size-4" />
+                  ) : (
+                    <Eye className="size-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="confirm-password">Confirm New Password</Label>
+              <div className="relative">
+                <Input
+                  id="confirm-password"
+                  type={showConfirm ? "text" : "password"}
+                  required
+                  minLength={10}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirm((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  aria-label={showConfirm ? "Hide password" : "Show password"}
+                >
+                  {showConfirm ? (
+                    <EyeOff className="size-4" />
+                  ) : (
+                    <Eye className="size-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <Button type="submit" disabled={saving}>
+                {saving && <Loader2 className="size-4 animate-spin" />}
+                <span>{saving ? "Updating Password..." : "Update Password"}</span>
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
